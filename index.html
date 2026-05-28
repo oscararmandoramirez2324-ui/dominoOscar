@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dominó Pro Master</title>
+    <style>
+        :root {
+            --bg-table: #1a472a; 
+            --ivory: #fdfaf1;
+            --ivory-dark: #e8e2d2;
+            --gold: #ffd700;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle, #2e7d32 0%, #1b5e20 100%);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        h1 {
+            text-align: center;
+            padding: 15px;
+            font-size: 24px;
+            background: rgba(0,0,0,0.2);
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-around;
+            background: rgba(0,0,0,0.3);
+            padding: 10px;
+        }
+
+        .stat { text-align: center; font-size: 12px; font-weight: bold; }
+        .stat span { display: block; color: var(--gold); font-size: 18px; }
+
+        #mensaje {
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--gold);
+            margin: 10px 0;
+            height: 25px;
+        }
+
+        #mesa {
+            flex: 1;
+            width: 95%;
+            margin: 10px auto;
+            background: rgba(0,0,0,0.1);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 30px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .ficha {
+            position: relative;
+            background: linear-gradient(145deg, var(--ivory), var(--ivory-dark));
+            border-radius: 6px;
+            box-shadow: 2px 4px 8px rgba(0,0,0,0.4), inset -1px -1px 3px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+            transition: transform 0.2s;
+            border: 1px solid #ccc;
+        }
+
+        .ficha:hover { transform: scale(1.05); z-index: 10; }
+
+        .ficha::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 5px;
+            height: 5px;
+            background: radial-gradient(circle, #bbb, #333);
+            border-radius: 50%;
+        }
+
+        .lado {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            padding: 5px;
+        }
+
+        .punto {
+            width: 8px;
+            height: 8px;
+            background: #222;
+            border-radius: 50%;
+            margin: auto;
+        }
+
+        .linea-divisoria {
+            height: 2px;
+            background: rgba(0,0,0,0.15);
+            width: 85%;
+            margin: 0 auto;
+        }
+
+        #mano-container {
+            background: rgba(0,0,0,0.4);
+            padding: 15px;
+            border-top: 3px solid rgba(255,255,255,0.1);
+        }
+
+        #mano {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            min-height: 100px;
+            flex-wrap: wrap;
+        }
+
+        .botones {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-size: 13px;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.3);
+        }
+
+        button:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.3); }
+
+        .btn-draw { background: var(--gold); color: #333; }
+        .btn-pass { background: #3498db; color: white; }
+        .btn-reset { background: #e74c3c; color: white; }
+
+    </style>
+</head>
+<body>
+
+<h1>DOMINO ARMANDO</h1>
+
+<div class="info-panel">
+    <div class="stat">TÚ <span id="playerCount">0</span></div>
+    <div class="stat">CPU 1 <span id="cpu1Count">0</span></div>
+    <div class="stat">CPU 2 <span id="cpu2Count">0</span></div>
+    <div class="stat">CPU 3 <span id="cpu3Count">0</span></div>
+</div>
+
+<div id="mensaje">Iniciando...</div>
+
+<div id="mesa"></div>
+
+<div id="mano-container">
+    <div id="mano"></div>
+    <div class="botones">
+        <button class="btn-draw" onclick="robar()">➕ Robar</button>
+        <button class="btn-pass" onclick="pasarTurno()">⏭️ Pasar</button>
+        <button class="btn-reset" onclick="reiniciar()">🔄 Reset</button>
+    </div>
+</div>
+
+<script>
+let fichas = [], jugador = [], cpu1 = [], cpu2 = [], cpu3 = [], mesa = [], turno = 0;
+
+function crearFichas() {
+    fichas = [];
+    for(let i=0; i<=6; i++) for(let j=i; j<=6; j++) fichas.push([i, j]);
+}
+
+function mezclar(arr) {
+    for(let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+}
+
+function repartir() {
+    jugador = fichas.splice(0, 7);
+    cpu1 = fichas.splice(0, 7);
+    cpu2 = fichas.splice(0, 7);
+    cpu3 = fichas.splice(0, 7);
+}
+
+function crearPuntosHTML(n) {
+    const p = {0:[],1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,3,6,2,5,8]};
+    let h = "";
+    for(let i=0; i<9; i++) h += p[n].includes(i) ? '<div class="punto"></div>' : '<div></div>';
+    return h;
+}
+
+function crearFichaUI(f, esMesa = false) {
+    const div = document.createElement("div");
+    div.className = "ficha";
+    const doble = f[0] === f[1];
+    if(esMesa && !doble) {
+        div.style.width = "80px"; div.style.height = "45px"; div.style.flexDirection = "row";
+    } else {
+        div.style.width = "45px"; div.style.height = "80px"; div.style.flexDirection = "column";
+    }
+    div.innerHTML = `<div class="lado">${crearPuntosHTML(f[0])}</div><div class="linea-divisoria" style="${esMesa && !doble ? 'width:2px;height:80%;margin:auto 0;':''}"></div><div class="lado">${crearPuntosHTML(f[1])}</div>`;
+    return div;
+}
+
+function mostrarTodo() {
+    const mesaDiv = document.getElementById("mesa");
+    const manoDiv = document.getElementById("mano");
+    mesaDiv.innerHTML = ""; manoDiv.innerHTML = "";
+    mesa.forEach(f => mesaDiv.appendChild(crearFichaUI(f, true)));
+    jugador.forEach((f, i) => {
+        const d = crearFichaUI(f);
+        d.onclick = () => jugarJugador(i);
+        manoDiv.appendChild(d);
+    });
+    document.getElementById("playerCount").innerText = jugador.length;
+    document.getElementById("cpu1Count").innerText = cpu1.length;
+    document.getElementById("cpu2Count").innerText = cpu2.length;
+    document.getElementById("cpu3Count").innerText = cpu3.length;
+}
+
+function ponerEnMesa(f, arr, idx) {
+    if(mesa.length === 0) { mesa.push(f); arr.splice(idx, 1); return true; }
+    let iz = mesa[0][0], de = mesa[mesa.length-1][1];
+    if(f[1] === iz) mesa.unshift(f);
+    else if(f[0] === iz) mesa.unshift([f[1], f[0]]);
+    else if(f[0] === de) mesa.push(f);
+    else if(f[1] === de) mesa.push([f[1], f[0]]);
+    else return false;
+    arr.splice(idx, 1); return true;
+}
+
+function puedeJugar(mano) {
+    if(mesa.length === 0) return true;
+    let iz = mesa[0][0], de = mesa[mesa.length-1][1];
+    return mano.some(f => f[0] === iz || f[1] === iz || f[0] === de || f[1] === de);
+}
+
+function jugarJugador(i) {
+    if(turno !== 0) return;
+    if(ponerEnMesa(jugador[i], jugador, i)) {
+        if(jugador.length === 0) { document.getElementById("mensaje").innerText = "🏆 ¡GANASTE!"; return; }
+        turno = 1; pasarACPU();
+    } else { document.getElementById("mensaje").innerText = "❌ No encaja"; }
+}
+
+function pasarTurno() {
+    if(turno !== 0) return;
+    if(puedeJugar(jugador)) document.getElementById("mensaje").innerText = "⚠️ Tienes fichas";
+    else if(fichas.length > 0) document.getElementById("mensaje").innerText = "⚠️ Debes robar";
+    else { turno = 1; pasarACPU(); }
+}
+
+async function pasarACPU() {
+    mostrarTodo();
+    while(turno !== 0) {
+        let cpu = [null, cpu1, cpu2, cpu3][turno];
+        document.getElementById("mensaje").innerText = `🤖 CPU ${turno} pensando...`;
+        await new Promise(r => setTimeout(r, 1000));
+        let mov = false;
+        for(let i=0; i<cpu.length; i++) if(ponerEnMesa(cpu[i], cpu, i)) { mov = true; break; }
+        if(!mov && fichas.length > 0) {
+            cpu.push(fichas.pop());
+            for(let i=0; i<cpu.length; i++) if(ponerEnMesa(cpu[i], cpu, i)) { mov = true; break; }
+        }
+        if(cpu.length === 0) { document.getElementById("mensaje").innerText = `💀 CPU ${turno} ganó`; mostrarTodo(); return; }
+        turno = (turno + 1) % 4;
+        mostrarTodo();
+    }
+    document.getElementById("mensaje").innerText = "🎯 Tu turno";
+}
+
+function robar() {
+    if(turno === 0 && fichas.length > 0) { jugador.push(fichas.pop()); mostrarTodo(); }
+}
+
+function reiniciar() {
+    crearFichas(); mezclar(fichas); repartir(); mesa = [[6,6]]; turno = 0;
+    document.getElementById("mensaje").innerText = "🎯 Tu turno";
+    mostrarTodo();
+}
+
+reiniciar();
+</script>
+</body>
+</html>
